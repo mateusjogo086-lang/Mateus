@@ -124,6 +124,7 @@ if (!cliente || !dadosStr) {
         +'<div class="val">'+fmtBRL(vh)+'</div>'
         +(e.vp ? '<div class="val-sub">Parcela fixa</div>' : '<div class="val-sub">Emprestado R$'+Number(e.po||e.p).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')+' + '+e.t+'% ao mês</div>')
         +'</div>';
+      if (e.ob) html += '<div style="background:#1c2430;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:12px;color:#8b949e">📝 '+e.ob+'</div>';
       html += '<div class="info-grid">'
         +'<div class="info-item"><div class="info-label">Emprestado</div><div class="info-val">'+fmtBRL(e.po||e.p)+'</div></div>'
         +'<div class="info-item"><div class="info-label">Taxa</div><div class="info-val">'+e.t+'%/mês</div></div>'
