@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>MP Empréstimo - Consulta</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.4.4/lz-string.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh;padding:20px}
@@ -73,13 +74,20 @@ function calcValor(e) {
 var params = new URLSearchParams(window.location.search);
 var cliente = params.get('c') || params.get('cliente');
 var dadosStr = params.get('d') || params.get('dados');
+var fmt = params.get('f') || '1';
 var cont = document.getElementById('conteudo');
 
 if (!cliente || !dadosStr) {
   cont.innerHTML = '<div class="error"><div class="error-icon">🔒</div><div class="error-txt">Link inválido ou expirado.<br><small>Peça um novo link ao seu credor.</small></div></div>';
 } else {
   try {
-    var emprestimos = JSON.parse(decodeURIComponent(escape(atob(dadosStr))));
+    var jsonStr;
+    if (fmt === '2' && typeof LZString !== 'undefined') {
+      jsonStr = LZString.decompressFromEncodedURIComponent(dadosStr);
+    } else {
+      jsonStr = decodeURIComponent(escape(atob(dadosStr)));
+    }
+    var emprestimos = JSON.parse(jsonStr);
     var dataHoje = new Date().toLocaleDateString('pt-BR',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
     var totalGeral = emprestimos.reduce(function(s,e){ return s + calcValor(e); }, 0);
 

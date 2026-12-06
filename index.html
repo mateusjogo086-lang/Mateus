@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>MP Empréstimo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.4.4/lz-string.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#0d1117;--card:#161b22;--card2:#1c2430;--green:#2ecc71;--gd:#27ae60;--yellow:#f39c12;--red:#e74c3c;--text:#e6edf3;--muted:#8b949e;--border:#30363d}
@@ -570,8 +571,8 @@ function renderAtivos() {
     return getMesChave(e.vencimento)===mesSelecionado && e.cliente.toLowerCase().indexOf(busca)>=0;
   });
 
-  // Stats do mês selecionado
-  var totalH = doMes.reduce(function(s,e){return s+calcValor(e);},0);
+  // Stats do mês selecionado (desconta pagamentos parciais já feitos)
+  var totalH = doMes.reduce(function(s,e){return s+Math.max(0,calcValor(e)-(e.pago||0));},0);
   var totalP = totalCapital(doMes);
   var lucro = totalH - totalP;
   var porDia = doMes.reduce(function(s,e){return s+e.principal*e.taxa/100/30;},0);
@@ -624,7 +625,7 @@ function renderAtivos() {
 
   ordem.forEach(function(cliente) {
     var lista = grupos[cliente];
-    var totalVh = lista.reduce(function(s,e){return s+calcValor(e);},0);
+    var totalVh = lista.reduce(function(s,e){return s+Math.max(0,calcValor(e)-(e.pago||0));},0);
     var totalPd = lista.reduce(function(s,e){return s+e.principal*e.taxa/100/30;},0);
     var temVencido = lista.some(function(e){return diasVencer(e.vencimento)<0;});
     var temUrgente = lista.some(function(e){var d=diasVencer(e.vencimento);return d>=0&&d<=5;});
@@ -682,7 +683,10 @@ function renderAtivos() {
       var pbHtml = e.parcelaTotal?'<span class="pb">'+e.parcelaAtual+'/'+e.parcelaTotal+'</span>':'';
       var obsHtml = e.obs?'<div class="obs-txt">📝 '+e.obs+'</div>':'';
       var estornoHtml = e.snapshot?'<div style="margin:0 14px 8px"><button class="btn" style="width:100%;background:rgba(243,156,18,.2);border:1px solid rgba(243,156,18,.4);color:var(--yellow)" onclick="estornarPagamento('+e.id+')">↩️ Estornar</button></div>':'';
-      var valorBoxHtml='<div class="lvb"><div><div class="vhl">Valor a Receber</div><div class="vh">'+fmtBRL(vh)+'</div><div class="va">Vence: '+fmtData(e.vencimento)+'</div></div></div>';
+      var saldoDevedor = Math.max(0, vh - (e.pago||0));
+      var valorBoxHtml='<div class="lvb"><div><div class="vhl">Valor a Receber</div><div class="vh">'+fmtBRL(saldoDevedor)+'</div>'
+        +((e.pago>0)?'<div class="va" style="color:var(--green)">✅ Já pago: '+fmtBRL(e.pago)+'</div>':'')
+        +'<div class="va">Vence: '+fmtData(e.vencimento)+'</div></div></div>';
       var valorFinalHtml='';
 
       html += '<div style="margin:0 10px 10px;background:var(--card2);border-radius:12px;border:1px solid var(--border);overflow:hidden">'
@@ -1033,9 +1037,16 @@ function enviarLinkConsulta(nomeCliente) {
     if(x.principalOriginal) d.po = x.principalOriginal;
     return d;
   });
+  // Comprime dados para reduzir tamanho do link (evita corte no WhatsApp)
+  var dadosJson = JSON.stringify(dadosLink);
+  var dadosComprimido = (typeof LZString !== 'undefined')
+    ? LZString.compressToEncodedURIComponent(dadosJson)
+    : btoa(unescape(encodeURIComponent(dadosJson)));
+  var fmt = (typeof LZString !== 'undefined') ? '2' : '1';
   var link = 'https://mateusjogo086-lang.github.io/Mateus/consulta.html?c='
     + encodeURIComponent(nomeCliente)
-    + '&d=' + btoa(unescape(encodeURIComponent(JSON.stringify(dadosLink))));
+    + '&f=' + fmt
+    + '&d=' + dadosComprimido;
   if (navigator.share) {
     navigator.share({ title: 'MP Empréstimo — '+nomeCliente, text: '💰 Consulte seu saldo:', url: link });
   } else if (navigator.clipboard) {
@@ -1256,7 +1267,7 @@ function salvarEmprestimo() {
   }
   if(clientes.indexOf(cli)<0){clientes.push(cli);}
   salvar();
-  ['f-valor','f-taxa','f-inicio','f-vencimento','f-parcelas'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  ['f-valor','f-taxa','f-inicio','f-vencimento','f-parcelas','f-obs'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
   document.getElementById('f-cliente').value='';
   document.getElementById('toggle-parcelas').checked=false;
   document.getElementById('campo-sem-parcelas').classList.remove('hidden');
