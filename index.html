@@ -1035,6 +1035,7 @@ function enviarLinkConsulta(nomeCliente) {
     if(x.parcelaAtual) d.pa = x.parcelaAtual;
     if(x.parcelaTotal) d.pt = x.parcelaTotal;
     if(x.principalOriginal) d.po = x.principalOriginal;
+    if(x.obs) d.ob = x.obs;
     return d;
   });
   // Comprime dados para reduzir tamanho do link (evita corte no WhatsApp)
