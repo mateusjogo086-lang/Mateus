@@ -683,8 +683,23 @@ function renderAtivos() {
       var pbHtml = e.parcelaTotal?'<span class="pb">'+e.parcelaAtual+'/'+e.parcelaTotal+'</span>':'';
       var obsHtml = e.obs?'<div class="obs-txt">📝 '+e.obs+'</div>':'';
       var estornoHtml = e.snapshot?'<div style="margin:0 14px 8px"><button class="btn" style="width:100%;background:rgba(243,156,18,.2);border:1px solid rgba(243,156,18,.4);color:var(--yellow)" onclick="estornarPagamento('+e.id+')">↩️ Estornar</button></div>':'';
-      var saldoDevedor = Math.max(0, vh - (e.pago||0));
-      var valorBoxHtml='<div class="lvb"><div><div class="vhl">Valor a Receber</div><div class="vh">'+fmtBRL(saldoDevedor)+'</div>'
+      var saldoBase = Math.max(0, vh - (e.pago||0));
+      var multaHtml = '';
+      var saldoDevedor = saldoBase;
+      if (dv < 0 && saldoBase > 0) {
+        // Vencido: cobra 30% sobre o saldo devedor + multa por dia de atraso
+        var jurosAtraso = saldoBase * e.taxa / 100;
+        var diasAtraso = Math.abs(dv);
+        var multaDia = jurosAtraso / 30;
+        var totalMulta = multaDia * diasAtraso;
+        saldoDevedor = saldoBase + totalMulta;
+        multaHtml = '<div style="margin:0 14px 8px;background:rgba(231,76,60,.12);border:1px solid rgba(231,76,60,.3);border-radius:10px;padding:10px 12px">'
+          +'<div style="font-size:12px;font-weight:700;color:var(--red)">🚨 EM ATRASO — '+diasAtraso+' dia'+(diasAtraso!=1?'s':'')+' vencido'+(diasAtraso!=1?'s':'')+'</div>'
+          +'<div style="font-size:11px;color:var(--muted);margin-top:4px">Cobrança extra: <span style="color:var(--red);font-weight:700">+'+fmtBRL(totalMulta)+'</span></div>'
+          +'<div style="font-size:11px;color:var(--muted)">Acumulando <span style="color:var(--red);font-weight:600">+'+fmtBRL(multaDia)+'/dia</span> de atraso</div>'
+          +'</div>';
+      }
+      var valorBoxHtml='<div class="lvb"><div><div class="vhl">Valor a Receber</div><div class="vh" style="'+(dv<0&&saldoBase>0?'color:var(--red)':'')+'">'+fmtBRL(saldoDevedor)+'</div>'
         +((e.pago>0)?'<div class="va" style="color:var(--green)">✅ Já pago: '+fmtBRL(e.pago)+'</div>':'')
         +'<div class="va">Vence: '+fmtData(e.vencimento)+'</div></div></div>';
       var valorFinalHtml='';
@@ -694,7 +709,7 @@ function renderAtivos() {
         +pbHtml+'<div class="ld">⏱ '+dd+' dias</div></div>'
         +'<div class="dr"><div class="dc"><span class="dcl">📤</span><span class="dcv">'+fmtData(e.inicio)+'</span></div><div class="dc"><span class="dcl">📥</span><span class="dcv">'+fmtData(e.vencimento)+'</span></div><div class="dc"><span class="dcl">📆</span><span class="dcv">'+dd+' dias</span></div></div>'
         +'<div class="'+dueClass+'" style="margin:0 14px 8px">'+dueTxt+'</div>'
-        +obsHtml+estornoHtml+valorBoxHtml+valorFinalHtml
+        +obsHtml+estornoHtml+multaHtml+valorBoxHtml+valorFinalHtml
         +'<div class="li"><div><div class="il">Emprestado</div><div class="iv">'+fmtBRL(e.principalOriginal||e.principal)+'</div></div><div><div class="il">Já Pago</div><div class="iv" style="color:'+(e.pago>0?'var(--green)':'var(--text)')+'">'+fmtBRL(e.pago||0)+'</div></div><div><div class="il">Taxa</div><div class="iv">'+e.taxa+'%/mês</div></div></div>'
         +'<div class="la"><button class="btn bg" onclick="pagarLoan('+e.id+')">💳 Pagar</button><button class="btn bd" onclick="renovarLoan('+e.id+')" style="background:rgba(52,152,219,.15);border-color:rgba(52,152,219,.4);color:#3498db">🔄 Renovar</button></div>'
         +'<div class="la"><button class="btn bd" onclick="abrirObs('+e.id+')">📝 Obs</button><button class="btn bd" onclick="editarLoan('+e.id+')">✏️ Editar</button><button class="btn br" onclick="deletarLoan('+e.id+')">🗑️ Deletar</button></div>'
@@ -724,13 +739,27 @@ function toggleCliente(el) {
 }
 
 // ── AÇÕES
+function calcSaldoComAtraso(e) {
+  var vh = calcValor(e);
+  var saldoBase = Math.max(0, vh - (e.pago||0));
+  var dv = diasVencer(e.vencimento);
+  if (dv < 0 && saldoBase > 0) {
+    var multaDia = saldoBase * e.taxa / 100 / 30;
+    saldoBase = saldoBase + multaDia * Math.abs(dv);
+  }
+  return saldoBase;
+}
+
 function pagarLoan(id) {
   var e = emprestimos.find(function(x){return x.id===id;});
   if (!e) return;
-  var vh = calcValor(e);
+  var dv = diasVencer(e.vencimento);
+  var vh = calcSaldoComAtraso(e);
   document.getElementById('pag-id').value = id;
   document.getElementById('pag-cliente').textContent = e.cliente;
-  document.getElementById('pag-total').textContent = fmtBRL(vh);
+  var labelExtra = e.pago>0 ? ' (já pago: '+fmtBRL(e.pago)+')' : '';
+  if (dv < 0) labelExtra += ' ⚠️ inclui atraso';
+  document.getElementById('pag-total').textContent = fmtBRL(vh) + labelExtra;
   document.getElementById('pag-valor').value = '';
   document.getElementById('pag-data').value = new Date().toISOString().split('T')[0];
   document.getElementById('pag-resto').textContent = '';
@@ -780,7 +809,7 @@ function calcPagamentoResto() {
   var id = parseInt(document.getElementById('pag-id').value);
   var e = emprestimos.find(function(x){return x.id===id;});
   if (!e) return;
-  var vh = calcValor(e);
+  var vh = calcSaldoComAtraso(e);
   var recebido = parseFloat(document.getElementById('pag-valor').value)||0;
   var el = document.getElementById('pag-resto');
   var outrosDiv = document.getElementById('pag-outros');
@@ -813,7 +842,7 @@ function confirmarPagamento() {
   if (!e) return;
   var recebido = parseFloat(document.getElementById('pag-valor').value)||0;
   var dataPag = document.getElementById('pag-data').value||new Date().toISOString().split('T')[0];
-  var vh = calcValor(e);
+  var vh = calcSaldoComAtraso(e);
   if (!recebido||recebido<=0){document.getElementById('pag-resto').innerHTML='<span style="color:var(--red)">⚠️ Informe o valor.</span>';return;}
   var outros = emprestimos.filter(function(x){return x.ativo&&x.id!==id&&x.cliente===e.cliente;});
   var maxPermitido = vh + outros.reduce(function(s,o){return s+calcValor(o);},0);
