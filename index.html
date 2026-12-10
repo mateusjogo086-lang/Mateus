@@ -1658,6 +1658,7 @@ function renderCalendario() {
   }
 
   // Dias do mês
+  var somaGanhosMes = 0, temGanhosMes = false;
   for(var dia=1; dia<=diasNoMes; dia++) {
     var eHoje = (dia===hoje_dia && mes===hoje_mes && ano===hoje_ano);
     var ePassado = new Date(ano,mes,dia) < new Date(hoje_ano,hoje_mes,hoje_dia);
@@ -1675,6 +1676,7 @@ function renderCalendario() {
       ganhosDia = porDiaAtual; // Hoje sem histórico: usa atual
     }
 
+    if (ganhosDia !== null) { somaGanhosMes += ganhosDia; temGanhosMes = true; }
     var bg = 'var(--card2)';
     var borda = '1px solid var(--border)';
     var corDia = ePassado ? 'var(--muted)' : 'var(--text)';
@@ -1706,6 +1708,8 @@ function renderCalendario() {
 
   grid += '</div>';
   document.getElementById('cal-grid').innerHTML = grid;
+  // Lucro do mês = soma dos ganhos diários do calendário
+  if (temGanhosMes) document.getElementById('cal-total-mes').textContent = fmtBRL(somaGanhosMes);
 
   // Lista vencimentos
   var lista = '';
