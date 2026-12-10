@@ -267,7 +267,7 @@ input[type="date"]{min-height:44px;color-scheme:dark}
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px 16px 0">
       <div class="sc"><div class="sl">⚡ Por Dia</div><div class="sv g" id="cal-pordia">R$ 0</div></div>
       <div class="sc"><div class="sl">📅 Vencimentos</div><div class="sv" id="cal-venc-count" style="color:#3498db">0</div></div>
-      <div class="sc"><div class="sl" id="cal-total-mes-label">💰 Total Mês</div><div class="sv g" id="cal-total-mes">R$ 0</div><div style="font-size:10px;color:var(--muted);margin-top:2px" id="cal-lucro-row">💸 Lucro: <span id="cal-lucro-mes" style="color:#2ecc71;font-size:12px;font-weight:700">R$ 0</span></div></div>
+      <div class="sc"><div class="sl" id="cal-total-mes-label">💸 Lucro do Mês</div><div class="sv g" id="cal-total-mes">R$ 0</div><div style="display:none" id="cal-lucro-row"><span id="cal-lucro-mes">R$ 0</span></div></div>
     </div>
     <!-- Lucro total acumulado -->
     <div style="margin:10px 16px 0;background:linear-gradient(135deg,#0d2818,#152a1e);border-radius:14px;padding:14px;border:1px solid rgba(46,204,113,.2)">
@@ -1598,14 +1598,15 @@ function renderCalendario() {
       var hStr2 = String(ano)+'-'+String(mes+1).padStart(2,'0')+'-'+String(hd2).padStart(2,'0');
       if (historico[hStr2] && historico[hStr2].porDia) { ganhoRealMes += historico[hStr2].porDia; temHistMes = true; }
     }
-    if (temHistMes) totalDoMes = ganhoRealMes;
+    // (histórico de rendimento diário não é usado no Total Mês: ele mostra só lucro)
   }
 
-  // Lucro do mês = juros dos empréstimos que vencem neste mês (valor a receber - capital)
+  // Lucro do mês = só os juros (capital x taxa) dos empréstimos que vencem neste mês
   var lucroDoMes = vencMes.reduce(function(s,e){
     var cap = e.principalOriginal || e.principal;
-    return s + (calcValor(e) - cap);
+    return s + cap * e.taxa / 100;
   }, 0);
+  if (!eMesPassado || true) totalDoMes = lucroDoMes;
 
   document.getElementById('cal-venc-count').textContent = vencMes.length;
   document.getElementById('cal-total-mes').textContent = fmtBRL(totalDoMes);
@@ -1613,7 +1614,7 @@ function renderCalendario() {
   var elLucroRow = document.getElementById('cal-lucro-row');
   if (elLucroMes) elLucroMes.textContent = fmtBRL(lucroDoMes);
   // Só mostra lucro se tiver vencimentos no mês
-  if (elLucroRow) elLucroRow.style.display = vencMes.length > 0 ? '' : 'none';
+  if (elLucroRow) elLucroRow.style.display = 'none';
   document.getElementById('cal-mes-total').textContent = vencMes.length+' vencimento'+(vencMes.length!=1?'s':'');
 
   // Lucro acumulado = juros de todos os empréstimos quitados + juros acumulados dos ativos até hoje
