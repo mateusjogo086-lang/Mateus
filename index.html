@@ -785,15 +785,17 @@ function renovarLoan(id) {
 
   var msg = '🔄 Renovar empréstimo de '+e.cliente+'?\n\n'
     +'• Juros de '+fmtBRL(juros)+' serão registrados como recebidos\n'
-    +'• Capital R$ '+fmtBRL(cap)+' continua ativo\n'
+    +'• Capital '+fmtBRL(cap)+' continua ativo\n'+'• Novo ciclo a receber: '+fmtBRL(cap+juros)+'\n'
     +'• Novo vencimento: '+fmtData(novaData);
 
   if (!confirm(msg)) return;
 
   // Snapshot para eventual estorno
-  e.snapshot = {principal:e.principal, pago:e.pago||0, inicio:e.inicio, vencimento:e.vencimento, ativo:e.ativo};
+  e.snapshot = {principal:e.principal, pago:e.pago||0, inicio:e.inicio, vencimento:e.vencimento, ativo:e.ativo, jurosRecebidos:e.jurosRecebidos||0};
   // Registra juros como pagos parcialmente
-  e.pago = (e.pago||0) + juros;
+  // Juros recebidos ficam guardados à parte; o novo ciclo começa zerado (capital + taxa de novo)
+  e.jurosRecebidos = (e.jurosRecebidos||0) + juros;
+  e.pago = 0;
   // Mantém capital original e restaura vencimento para próximo mês
   e.inicio = e.vencimento; // início do novo ciclo = vencimento anterior
   e.vencimento = novaData;
@@ -879,6 +881,8 @@ function estornarPagamento(id) {
   var e=emprestimos.find(function(x){return x.id===id;});
   if(!e||!e.snapshot) return;
   e.principal=e.snapshot.principal; e.pago=e.snapshot.pago; e.inicio=e.snapshot.inicio;
+  if(e.snapshot.jurosRecebidos!==undefined) e.jurosRecebidos=e.snapshot.jurosRecebidos;
+  if(e.snapshot.vencimento) e.vencimento=e.snapshot.vencimento;
   e.ativo=e.snapshot.ativo; e.dataPagamento=e.snapshot.dataPagamento;
   if(e.snapshot.valorParcela!==undefined) e.valorParcela=e.snapshot.valorParcela;
   e.snapshot=null; salvar(); renderAtivos(); renderQuitados();
@@ -1624,12 +1628,12 @@ function renderCalendario() {
     var cap = e.principalOriginal || e.principal;
     if (!e.ativo) {
       // Quitado: lucro = valor recebido - capital original
-      var recebido = (e.pago || 0) + (e.valorFinal || calcValor(e));
+      var recebido = (e.pago || 0) + (e.jurosRecebidos || 0) + (e.valorFinal || calcValor(e));
       lucroAcumulado += recebido - cap;
       qtdEmp++;
     } else {
       // Ativo: lucro = valor a receber - capital
-      lucroAcumulado += calcValor(e) - cap;
+      lucroAcumulado += calcValor(e) - cap + (e.jurosRecebidos || 0);
       qtdEmp++;
     }
   });
